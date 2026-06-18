@@ -1,0 +1,95 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# ts-monitor PRODUCTION configuration
+# Stricter thresholds, all detectors enabled, alerting active.
+# Inherit from default.yaml and override only what differs.
+# ──────────────────────────────────────────────────────────────────────────────
+
+monitoring:
+  series_name: "production_series"
+  expected_frequency: "1H"
+  seasonal_period: 24
+
+quality:
+  missing:
+    warning_threshold: 0.02      # Tighter — 2% triggers WARNING in prod
+    critical_threshold: 0.08     # 8% → CRITICAL
+    min_consecutive_block: 2
+
+  outlier:
+    iqr:
+      enabled: true
+      k: 1.5
+      warning_rate: 0.02
+      critical_rate: 0.05        # Tighter threshold in production
+    zscore:
+      enabled: true
+      threshold: 2.5             # More sensitive than default
+    isolation_forest:
+      enabled: true
+      contamination: 0.03        # Expect fewer outliers in clean prod data
+      n_estimators: 150
+      random_state: 42
+
+  frequency:
+    enabled: true
+    tolerance_pct: 0.005         # 0.5% — very strict in production
+
+  duplicates:
+    enabled: true
+    warning_threshold: 0.005     # 0.5% — stricter in production
+
+drift:
+  psi:
+    enabled: true
+    threshold: 0.15              # More sensitive than default (0.20)
+    n_bins: 10
+
+  js_divergence:
+    enabled: true
+    threshold: 0.08
+
+  wasserstein:
+    enabled: true
+    threshold: 0.08
+
+  ks_test:
+    enabled: true
+    statistic_threshold: 0.08
+    p_value_threshold: 0.01      # Stricter p-value
+
+  concept_drift:
+    adwin:
+      enabled: true
+      delta: 0.001               # More sensitive ADWIN
+    page_hinkley:
+      enabled: true
+      threshold: 30.0            # Lower threshold = more sensitive
+      alpha: 0.003
+    ddm:
+      enabled: true
+      warning_level: 1.8
+      drift_level: 2.5
+      min_n_samples: 30
+
+forecast:
+  smape_alert_threshold: 0.10   # Tighter — 10% SMAPE in production
+  degradation_threshold: 0.20   # 20% degradation triggers alert
+  min_samples: 10
+
+scoring:
+  weights:
+    quality: 0.35
+    drift: 0.25
+    forecast: 0.40
+
+  bands:
+    green:  85                   # Higher bar for GREEN in production
+    yellow: 65
+    orange: 45
+
+alerting:
+  enabled: true
+  channels:
+    - slack
+    - pagerduty
+  deduplicate_window_minutes: 30  # More frequent dedup in production
