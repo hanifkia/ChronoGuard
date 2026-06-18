@@ -1,233 +1,175 @@
 # ⏱ ChronoGuard
-Production-grade Time Series Quality, Drift, and Forecast Monitoring Toolkit
 
-A production-grade library for monitoring time series data pipelines:
-detect missing data, outliers, statistical drift, concept drift,
-and forecast degradation — with a full CLI, Streamlit dashboard,
-and HTML report generation.
+## 🕒 Time Series Quality & Drift Monitoring Toolkit
+
+A modular, production-ready Python toolkit that continuously monitors **data quality**,
+**distribution & concept drift**, and **forecast degradation** for thousands of
+time series in production.
+
+Designed for: **Telecom KPIs · Network anomaly detection · Industrial IoT ·
+Predictive maintenance · Demand forecasting · Healthcare monitoring**.
+
+[![CI](https://github.com/you/ts-monitor/actions/workflows/ci.yml/badge.svg)](#)
+![Python](https://img.shields.io/badge/python-3.12-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 ---
 
 ## ✨ Features
 
-| Category | Capability |
-|---|---|
-| **Data Quality** | Missing value analysis, consecutive gap detection, outlier detection (IQR, Z-Score, Isolation Forest), frequency validation, duplicate detection |
-| **Statistical Drift** | PSI, Jensen-Shannon divergence, Wasserstein distance, KS test |
-| **Concept Drift** | ADWIN, Page-Hinkley, DDM (online, sample-by-sample) |
-| **Forecast Health** | MAE, RMSE, MAPE, SMAPE, WAPE; degradation detection vs. baseline |
-| **Reliability Score** | Composite 0–100 score with GREEN/YELLOW/ORANGE/RED band |
-| **Alerting** | Typed alerts with severity levels, context, and acknowledgement |
-| **CLI** | `profile`, `detect-drift`, `forecast-health`, `report`, `run` |
-| **Dashboard** | Streamlit multi-page interactive dashboard |
-| **Reports** | Self-contained HTML reports with embedded Plotly charts |
+| Domain | Capabilities |
+|--------|--------------|
+| **Data Quality** | missing ratio, consecutive-missing runs, modified-Z outliers, statistical profiling (mean/median/var/std/skew/kurtosis), SNR classification |
+| **Drift Detection** | PSI, Jensen–Shannon, Wasserstein, KS-test, mean/variance shift, seasonal-strength drift |
+| **Concept Drift** | ADWIN, Page-Hinkley, CUSUM, DDM, EDDM (unified `update()` interface) |
+| **Forecast Monitoring** | MAE, RMSE, SMAPE, MAPE, WAPE, rolling degradation alerts |
+| **Profiling** | automatic `TimeSeriesProfile` (seasonality / trend / stationarity / SNR) |
+| **Alerting** | YAML rules engine with INFO / WARNING / CRITICAL severities |
+| **Reporting** | HTML (Jinja2) + JSON reports |
+| **API** | FastAPI service with full OpenAPI docs |
 
 ---
 
-## 🏗️ Architecture
+## 🏛️ Architecture (Clean Architecture)
 
 ```  
-ts_monitor/  
-├── domain/                     # Pure entities — no I/O, no framework  
-│   ├── entities/               # TimeSeries, DriftResult, Alert, …  
-│   └── interfaces/             # Abstract detector contracts  
-├── application/  
-│   └── services/               # Orchestrator, ScoringService  
-├── infrastructure/  
-│   ├── config/                 # YAML config loader (Pydantic)  
-│   ├── detectors/  
-│   │   ├── quality/            # Missing, Outlier, Frequency, Duplicate  
-│   │   ├── drift/              # PSI, JS, Wasserstein, KS, ADWIN, PH, DDM  
-│   │   └── forecast/           # ForecastErrorCalculator  
-│   └── profiling/              # StatisticalProfiler  
-└── presentation/  
-    ├── cli/                    # Typer CLI commands  
-    └── reporting/              # HTML reporter + Jinja2 templates  
-dashboard/                      # Streamlit multi-page app  
-tests/  
-├── unit/                       # Isolated unit tests  
-└── integration/                # End-to-end pipeline tests  
-configs/                        # default.yaml, production.yaml, dev.yaml  
-scripts/                        # Data generation utilities  
+┌──────────────────────────────────────────────┐  
+│                 Interfaces                     │  FastAPI, DI container, schemas  
+│  ┌──────────────────────────────────────────┐ │  
+│  │              Application                   │ │  use-cases: quality, drift,  
+│  │  ┌──────────────────────────────────────┐ │ │  concept_drift, forecast,  
+│  │  │              Domain                   │ │ │  profiling, alerting  
+│  │  │   entities + Protocol contracts       │ │ │  
+│  │  └──────────────────────────────────────┘ │ │  
+│  └──────────────────────────────────────────┘ │  
+└──────────────────────────────────────────────┘  
+            ▲ depends inward (DIP)  
+   Infrastructure: config (YAML), data_gen, report (Jinja2)  
 ```
+
+- **Domain** has zero external dependencies.
+- **Application** depends only on Domain abstractions.
+- **Infrastructure** & **Interfaces** depend inward — never the reverse.
+- SOLID + dependency injection via a lightweight `Container`.
+
+See [`docs/architecture.md`](docs/architecture.md) for details.
 
 ---
 
-## 🚀 Quick Start
-
-### Install
+## 🚀 Installation
 
 ```bash  
-pip install ts-monitor  
+git clone https://github.com/you/ts-monitor.git  
+cd ts-monitor  
+make install        # editable install + pre-commit hooks  
 ```
 
-### Generate sample data
-
-```bash  
-python scripts/generate_sample_data.py  
-```
-
-### Run the full monitoring pipeline
-
-```bash  
-ts-monitor run \
-  --data      data/sample.csv \
-  --reference data/sample_reference.csv \
-  --value-col value \
-  --ts-col    timestamp \
-  --name      my_sensor \
-  --config    configs/default.yaml \
-  --output    reports/result.json  
-```
-
-### Profile a series
-
-```bash  
-ts-monitor profile data/sample.csv \
-  --value-col value \
-  --ts-col    timestamp \
-  --name      my_sensor  
-```
-
-### Detect drift between two windows
-
-```bash  
-ts-monitor detect-drift \
-  data/sample_current.csv \
-  data/sample_reference.csv \
-  --value-col value  
-```
-
-### Check forecast health
-
-```bash  
-ts-monitor forecast-health \
-  data/sample_forecast_good.csv \
-  data/sample_forecast_good.csv \
-  --actual-col   actual \
-  --forecast-col forecast  
-```
-
-### Generate an HTML report
-
-```bash  
-ts-monitor report reports/result.json --output-dir reports/  
-```
-
-### Launch the dashboard
-
-```bash  
-streamlit run dashboard/app.py  
-```
-Then open [http://localhost:8501](http://localhost:8501) and upload `reports/result.json`.
+Requires **Python 3.12+**.
 
 ---
 
-## 🐍 Python API
+## ⚡ Quickstart
+
+```bash  
+make data       # generate synthetic datasets into data/  
+make example    # run end-to-end demo -> report.html  
+```
+
+Programmatic use:
 
 ```python  
 import pandas as pd  
-import numpy as np  
+from tsmonitor.application.profiling import profile_series  
+from tsmonitor.application.drift import detect_drift  
 
-from ts_monitor.domain.entities.time_series import TimeSeries, TimeSeriesMetadata  
-from ts_monitor.application.services.orchestrator import MonitoringOrchestrator  
-from ts_monitor.infrastructure.config.config_loader import MonitoringConfig  
+series = pd.Series([...])  
+profile = profile_series(series, period=24)  
+print(profile.seasonality_strength, profile.stationarity, profile.snr)  
 
-# ── Load your data ────────────────────────────────────────────────────────────  
-df = pd.read_csv("data/sample.csv", parse_dates=["timestamp"])  
-df_ref = pd.read_csv("data/sample_reference.csv", parse_dates=["timestamp"])  
+drift = detect_drift(reference, current)  
+print(drift.drift_score, drift.drifted)  
+```
 
-current = TimeSeries.from_dataframe(  
-    df=df,  
-    value_column="value",  
-    timestamp_column="timestamp",  
-    name="sensor_A",  
-    expected_frequency="1H",  
-)  
-reference = TimeSeries.from_dataframe(  
-    df=df_ref,  
-    value_column="value",  
-    timestamp_column="timestamp",  
-    name="sensor_A",  
-)  
+Concept drift (streaming):
 
-# ── Build and run orchestrator ────────────────────────────────────────────────  
-config      = MonitoringConfig.from_yaml("configs/default.yaml")  
-orchestrator = MonitoringOrchestrator.build(config)  
+```python  
+from tsmonitor.application.concept_drift import make_detector  
 
-result = orchestrator.run(current=current, reference=reference)  
-
-# ── Inspect results ───────────────────────────────────────────────────────────  
-print(f"Quality Score:   {result.quality_report.quality_score:.1f}/100")  
-print(f"Drift detected:  {any(r.drift_detected for r in result.drift_results)}")  
-print(f"Reliability:     {result.reliability_scores.overall_reliability_score:.1f}/100")  
-print(f"Band:            {result.reliability_scores.reliability_band}")  
-print(f"Alerts raised:   {len(result.alerts)}")  
+det = make_detector("page_hinkley")  
+for x in stream:  
+    if det.update(x):  
+        print("⚠️ concept drift detected")  
 ```
 
 ---
 
-## 🧪 Running Tests
+## 🌐 API
 
 ```bash  
-# All tests  
-make test  
+make run        # uvicorn on http://localhost:8000  
+```
 
-# Unit tests only (fast)  
-make test-unit  
+Open **http://localhost:8000/docs** for interactive OpenAPI docs.
 
-# Integration tests  
-make test-integration  
+| Method | Endpoint | Purpose |
+|--------|----------|---------|
+| POST | `/profile` | Full time-series profile |
+| POST | `/quality` | Data-quality report |
+| POST | `/drift` | Distribution-drift report |
+| POST | `/forecast-monitor` | Forecast metrics + degradation |
+| GET  | `/alerts` | Recent active alerts |
+| GET  | `/health` | Liveness probe |
 
-# With coverage  
-make test-cov  
+Example:
 
-# Full CI pipeline  
-make ci  
+```bash  
+curl -X POST http://localhost:8000/drift \
+  -H "Content-Type: application/json" \
+  -d '{"reference":[1,2,3,4,5],"current":[5,6,7,8,9]}'  
 ```
 
 ---
 
 ## ⚙️ Configuration
 
-| File | Purpose |
-|---|---|
-| `configs/default.yaml` | Sensible production-ready defaults |
-| `configs/production.yaml` | Stricter thresholds for production |
-| `configs/dev.yaml` | Permissive thresholds for development/CI |
-
-Key configuration sections:
+All thresholds live in `configs/default.yaml`:
 
 ```yaml  
 quality:  
-  missing:  
-    warning_threshold: 0.05    # 5%  missing → WARNING  
-    critical_threshold: 0.15   # 15% missing → CRITICAL  
-
+  missing_threshold: 0.1  
 drift:  
-  psi:  
-    threshold: 0.20            # PSI > 0.20 → drift detected  
-
-forecast:  
-  smape_alert_threshold: 0.15  # SMAPE > 15% → alert  
-
-scoring:  
-  weights:  
-    quality:  0.35  
-    drift:    0.25  
-    forecast: 0.40  
+  psi_threshold: 0.2  
+alerts:  
+  rules:  
+    drift_score: { warning: 0.2, critical: 0.4 }  
 ```
 
 ---
 
-## 📊 Reliability Bands
+## 🐳 Docker
 
-| Band | Score Range | Meaning |
-|---|---|---|
-| 🟢 **GREEN** | 80 – 100 | System healthy, no action needed |
-| 🟡 **YELLOW** | 60 – 79 | Minor issues, investigate |
-| 🟠 **ORANGE** | 40 – 59 | Significant issues, action recommended |
-| 🔴 **RED** | 0 – 39 | Critical issues, immediate attention required |
+```bash  
+make docker     # docker compose up --build  
+```
+
+---
+
+## 📚 Documentation
+
+- [Architecture](docs/architecture.md)
+- [Drift Detection](docs/drift_detection.md)
+- [Quality Monitoring](docs/quality_monitoring.md)
+- [Deployment](docs/deployment.md)
+
+---
+
+## 🗂️ Project Structure
+
+```  
+src/tsmonitor/{domain,application,infrastructure,interfaces}  
+templates/report.html.j2  
+configs/  examples/  docs/  docker/  .github/  
+```
 
 ---
 

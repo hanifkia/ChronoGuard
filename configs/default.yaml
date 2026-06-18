@@ -1,0 +1,19 @@
+quality:
+  missing_threshold: 0.1
+  outlier_z: 3.5
+
+drift:
+  psi_threshold: 0.2
+  seasonal_period: 24
+
+alerts:
+  rules:
+    drift_score:
+      warning: 0.2
+      critical: 0.4
+    missing_ratio:
+      warning: 0.1
+      critical: 0.3
+    smape_change:
+      warning: 20.0
+      critical: 40.0
